@@ -1,0 +1,16 @@
+{
+  "name": "Smart Campus OS",
+  "short_name": "SmartCampus",
+  "description": "All-in-One School, College & Coaching Management App",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#1d4ed8",
+  "theme_color": "#1d4ed8",
+  "icons": [
+    {
+      "src": "/favicon.ico",
+      "sizes": "64x64 32x32 24x24 16x16",
+      "type": "image/x-icon"
+    }
+  ]
+}
