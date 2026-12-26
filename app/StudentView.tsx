@@ -1,87 +1,103 @@
 "use client";
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { supabase } from "./supabase";
 import BusManagerView from "./BusManagerView";
 
 type InstituteType = "School" | "College" | "Coaching";
-type SubScreen = "Home" | "Notice" | "Attendance" | "IDCard" | "Documents" | "TimeTable" | "Bus" | "Result";
+type StudentScreen = "Home" | "Notice" | "Attendance" | "Marks" | "Timetable" | "Fees" | "Bus" | "IDCard";
 
 export default function StudentView({ instituteType }: { instituteType: InstituteType }) {
-  const [activeTab, setActiveTab] = useState("Academic");
-  const [openScreen, setOpenScreen] = useState<SubScreen>("Home");
-  const [docs, setDocs] = useState(["Aadhaar_Card.pdf", "Previous_Marksheet.pdf"]);
-  const [newDocName, setNewDocName] = useState("");
-  const [suggestion, setSuggestion] = useState("");
-  const [suggestionSent, setSuggestionSent] = useState(false);
+  const [openScreen, setOpenScreen] = useState<StudentScreen>("Home");
+  const [selectedClass, setSelectedClass] = useState("Nursery");
+  const [notices, setNotices] = useState<{ id: number; title: string; body: string; created_at: string }[]>([]);
+  const [schedule, setSchedule] = useState("09:00 AM Maths | 10:00 AM Science | 11:00 AM English");
+  const [marks, setMarks] = useState<{ id: number; exam_type: string; subject: string; score: string }[]>([]);
 
-  const academicCards: { id: SubScreen; title: string; subtitle: string; icon: string }[] = [
-    { id: "Notice", title: "Notice Board", subtitle: "2 New Circulars", icon: "📢" },
-    { id: "Attendance", title: "Attendance", subtitle: "88% • Only Absent Alert", icon: "✅" },
-    { id: "IDCard", title: "Digital ID Card", subtitle: "QR Code • Tap", icon: "🪪" },
-    { id: "Documents", title: "My Documents", subtitle: `${docs.length} Files • Visible to Principal`, icon: "📂" },
-    { id: "TimeTable", title: "Time Table", subtitle: "Daily Schedule", icon: "📅" },
-    {
-      id: "Bus",
-      title: instituteType === "Coaching" ? "Batch & Hall" : "Bus Routes & Call",
-      subtitle: instituteType === "Coaching" ? "Room 204" : "All Routes & Driver Call",
-      icon: instituteType === "Coaching" ? "🏫" : "🚌",
-    },
-    { id: "Result", title: "Result & Marks", subtitle: "View Marks", icon: "📊" },
+  const classList = instituteType === "School" ? ["Nursery", "LKG", "UKG", "Class 1", "Class 5", "Class 9-A", "Class 10-A", "Class 12"] : instituteType === "College" ? ["Sem 1", "Sem 2", "Sem 3", "Sem 4", "Sem 5", "Sem 6"] : ["Target JEE", "Target NEET", "UPSC Batch"];
+
+  useEffect(() => {
+    supabase.from("notices").select("*").eq("institute_type", instituteType).order("id", { ascending: false }).then(({ data }) => { if (data) setNotices(data); });
+    supabase.from("timetables").select("*").eq("institute_type", instituteType).eq("class_name", selectedClass).limit(1).then(({ data }) => {
+      if (data && data.length > 0) setSchedule(data[0].schedule_text);
+    });
+    supabase.from("marks").select("*").eq("class_name", selectedClass).order("id", { ascending: false }).then(({ data }) => { if (data) setMarks(data); });
+  }, [instituteType, selectedClass, openScreen]);
+
+  const cards: { id: StudentScreen; title: string; sub: string; icon: string }[] = [
+    { id: "Notice", title: "Live Notices", sub: "Principal Cloud Circulars", icon: "📢" },
+    { id: "Attendance", title: "My Attendance", sub: "91% • Daily Absent Alert", icon: "✅" },
+    { id: "Marks", title: "Report Card & PDF", sub: "Live Marks & Print", icon: "📜" },
+    { id: "Timetable", title: "Class Timetable", sub: "Live Cloud Schedule", icon: "📅" },
+    { id: "Fees", title: "Fee & Receipt", sub: "Paid / Due Status", icon: "💳" },
+    { id: "Bus", title: "Bus & Driver Call", sub: "Live Cloud Route", icon: "🚌" },
+    { id: "IDCard", title: "Digital ID Card", sub: "QR Verified Pass", icon: "🪪" },
   ];
 
   if (openScreen !== "Home") {
     return (
       <div className="text-xs space-y-3">
-        <button onClick={() => setOpenScreen("Home")} className="font-semibold text-blue-700 bg-blue-50 px-3 py-1.5 rounded-lg">
-          ← Back to Home
-        </button>
+        <button onClick={() => setOpenScreen("Home")} className="font-semibold text-blue-700 bg-blue-50 px-3 py-1.5 rounded-lg">← Back to Student Home</button>
 
-        {openScreen === "Documents" && (
-          <div className="space-y-3">
-            <div className="bg-blue-50 border border-blue-200 p-3 rounded-xl">
-              <p className="font-bold text-blue-900">📂 Student Digital Locker</p>
-              <p className="text-[11px] text-blue-700">Yahan upload kiye gaye documents Principal ko bhi dikhenge.</p>
-            </div>
-            <div className="flex gap-2">
-              <input placeholder="Document name (e.g. TC.pdf)" value={newDocName} onChange={(e) => setNewDocName(e.target.value)} className="flex-1 border rounded-xl px-2.5 py-2 bg-white" />
-              <button
-                onClick={() => {
-                  if (!newDocName.trim()) return;
-                  setDocs([...docs, newDocName.trim()]);
-                  setNewDocName("");
-                }}
-                className="bg-blue-700 text-white font-bold px-3 rounded-xl"
-              >
-                + Upload
-              </button>
-            </div>
-            {docs.map((d, i) => (
-              <div key={i} className="border p-3 rounded-xl flex justify-between items-center bg-slate-50">
-                <span className="font-bold text-slate-800">📄 {d}</span>
-                <span className="text-[10px] bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-full font-bold">Verified</span>
+        {openScreen === "Notice" && (
+          <div className="space-y-2">
+            {notices.length === 0 ? <p className="text-slate-400 text-center py-4">No live notices yet.</p> : notices.map((n) => (
+              <div key={n.id} className="border p-3 rounded-xl bg-slate-50">
+                <p className="font-bold text-blue-900">{n.title}</p>
+                <p className="text-slate-600 mt-1">{n.body}</p>
               </div>
             ))}
           </div>
         )}
-      {openScreen === "Bus" && <BusManagerView instituteType={instituteType} canEdit={false} />}
-       {openScreen === "IDCard" && (
-          <div className="border-2 border-blue-700 rounded-2xl bg-white text-center p-5">
-            <p className="font-bold text-blue-700">Official {instituteType} ID Card</p>
-            <h2 className="font-bold text-base mt-2">Aarav Sharma (STU-101)</h2>
-            <div className="w-24 h-24 border-2 border-dashed border-slate-400 rounded-xl flex items-center justify-center bg-slate-50 mx-auto mt-3 font-bold">QR: STU-101</div>
-          </div>
-        )}
 
         {openScreen === "Attendance" && (
-          <div className="bg-emerald-50 border border-emerald-200 p-4 rounded-xl space-y-1">
-            <p className="font-bold text-emerald-900 text-sm">Overall Attendance: 88.0%</p>
-            <p className="text-slate-600">* Parents ko sirf Absent hone par hi notification bheja jata hai.</p>
+          <div className="border p-4 rounded-2xl bg-emerald-50 space-y-1">
+            <p className="font-bold text-emerald-900 text-sm">Overall Attendance: 91.4%</p>
+            <p className="text-emerald-700">Present: 192 Days • Absent: 18 Days</p>
+            <p className="text-[11px] text-slate-500 pt-1">✓ Instant parent alert active when marked Absent.</p>
           </div>
         )}
 
-        {(openScreen === "Notice" || openScreen === "TimeTable" || openScreen === "Result") && (
-          <div className="border p-4 rounded-2xl bg-slate-50">
-            <h2 className="font-bold text-sm mb-1">{openScreen} Details</h2>
-            <p className="text-slate-600">All latest {openScreen} records are up to date.</p>
+        {openScreen === "Marks" && (
+          <div className="space-y-2.5">
+            <div className="flex justify-between items-center">
+              <select value={selectedClass} onChange={(e) => setSelectedClass(e.target.value)} className="border rounded-lg p-1.5 font-bold bg-white">
+                {classList.map((c) => <option key={c} value={c}>{c}</option>)}
+              </select>
+              <button onClick={() => window.print()} className="bg-blue-700 text-white font-bold px-3 py-1.5 rounded-lg">🖨️ Print / Save PDF</button>
+            </div>
+            {marks.length === 0 ? <p className="text-slate-400 text-center py-3">No cloud marks uploaded for {selectedClass} yet.</p> : marks.map((m) => (
+              <div key={m.id} className="border p-3 rounded-xl flex justify-between font-bold">
+                <span>{m.subject} ({m.exam_type})</span><span className="text-blue-700">{m.score} / 100</span>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {openScreen === "Timetable" && (
+          <div className="border p-3.5 rounded-2xl bg-slate-50 space-y-2">
+            <select value={selectedClass} onChange={(e) => setSelectedClass(e.target.value)} className="w-full border rounded-lg p-2 font-bold bg-white">
+              {classList.map((c) => <option key={c} value={c}>{c}</option>)}
+            </select>
+            <p className="font-semibold text-slate-800 bg-white p-3 rounded-xl border">{schedule}</p>
+          </div>
+        )}
+
+        {openScreen === "Fees" && (
+          <div className="border p-4 rounded-2xl bg-slate-50 space-y-1">
+            <p className="font-bold text-sm">Annual Fee Status</p>
+            <p>Total Fee: <strong>₹30,000</strong> • Paid: <strong className="text-emerald-700">₹25,000</strong></p>
+            <p className="text-rose-600 font-bold">Pending Due: ₹5,000</p>
+          </div>
+        )}
+
+        {openScreen === "Bus" && <BusManagerView instituteType={instituteType} canEdit={false} />}
+
+        {openScreen === "IDCard" && (
+          <div className="border-2 border-blue-700 p-4 rounded-2xl bg-blue-50 text-center space-y-1">
+            <p className="text-[10px] font-bold text-blue-700 uppercase">Official Digital Student Pass</p>
+            <p className="text-base font-bold text-slate-900">Aarav Sharma • {selectedClass}</p>
+            <p className="text-slate-600">Scholar ID: SCH-2026-001 • Blood Group: B+</p>
+            <p className="inline-block bg-white px-3 py-1 rounded-lg border font-mono text-[11px] mt-1">QR-VERIFIED ✓</p>
           </div>
         )}
       </div>
@@ -89,66 +105,14 @@ export default function StudentView({ instituteType }: { instituteType: Institut
   }
 
   return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-3 gap-1 bg-slate-200 p-1 rounded-xl">
-        {["Academic", "Fee", "Facilities"].map((tab) => (
-          <button key={tab} onClick={() => setActiveTab(tab)} className={`py-1.5 text-xs font-semibold rounded-lg ${activeTab === tab ? "bg-white text-blue-700 shadow-sm" : "text-slate-600"}`}>
-            {tab}
-          </button>
-        ))}
-      </div>
-
-      {activeTab === "Academic" && (
-        <div className="grid grid-cols-2 gap-3 text-xs">
-          {academicCards.map((item) => (
-            <div key={item.id} onClick={() => setOpenScreen(item.id)} className="p-3.5 bg-slate-50 border border-slate-200 rounded-2xl hover:border-blue-400 cursor-pointer">
-              <p className="text-xl mb-1">{item.icon}</p>
-              <p className="font-bold text-slate-800">{item.title}</p>
-              <p className="text-[11px] text-slate-500 mt-0.5">{item.subtitle}</p>
-            </div>
-          ))}
+    <div className="grid grid-cols-2 gap-3 text-xs">
+      {cards.map((c) => (
+        <div key={c.id} onClick={() => setOpenScreen(c.id)} className="p-4 bg-slate-50 border border-slate-200 rounded-2xl hover:border-blue-400 cursor-pointer shadow-sm">
+          <p className="text-2xl mb-1.5">{c.icon}</p>
+          <p className="font-bold text-slate-800">{c.title}</p>
+          <p className="text-[11px] text-slate-500 mt-0.5">{c.sub}</p>
         </div>
-      )}
-
-      {activeTab === "Fee" && (
-        <div className="border p-3 rounded-xl text-xs flex justify-between items-center">
-          <div>
-            <p className="font-bold">Tuition & Bus Fee</p>
-            <p className="text-slate-500">Paid: ₹31,000 • Due: ₹0</p>
-          </div>
-          <span className="bg-emerald-600 text-white px-2.5 py-1 rounded-full font-bold">ELIGIBLE ✓</span>
-        </div>
-      )}
-
-      {activeTab === "Facilities" && (
-        <div className="border p-3 rounded-xl text-xs text-slate-600">Digital Library, Scholarship & Help Desk active.</div>
-      )}
-
-      <div className="bg-amber-50 border border-amber-200 p-3 rounded-2xl space-y-2 text-xs">
-        <p className="font-bold text-amber-900">💡 Suggest a Feature / Change</p>
-        <textarea
-          rows={2}
-          placeholder="Apna sujhav yahan likhein..."
-          value={suggestion}
-          onChange={(e) => {
-            setSuggestion(e.target.value);
-            setSuggestionSent(false);
-          }}
-          className="w-full border border-amber-300 rounded-xl p-2 bg-white"
-        />
-        <button
-          onClick={() => {
-            if (suggestion.trim()) {
-              setSuggestionSent(true);
-              setSuggestion("");
-            }
-          }}
-          className="w-full bg-amber-600 text-white font-bold py-1.5 rounded-lg"
-        >
-          Send Suggestion
-        </button>
-        {suggestionSent && <p className="text-center font-bold text-emerald-700">✓ Suggestion sent!</p>}
-      </div>
+      ))}
     </div>
   );
 }
