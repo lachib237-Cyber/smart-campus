@@ -12,7 +12,7 @@ interface StudentRow {
   total_fee: number;
 }
 
-export default function StudentManagerView({ instituteType, mode, instId = "default" }: { instituteType: string; mode: "Classes" | "Fees"; instId?: string }) {
+export default function StudentManagerView({ instituteType, mode, instId = "default", instName = "Sunrise Public School" }: { instituteType: string; mode: "Classes" | "Fees"; instId?: string; instName?: string }) {
   const [students, setStudents] = useState<StudentRow[]>([]);
   const [tab, setTab] = useState<"Active" | "Alumni">("Active");
   const [search, setSearch] = useState("");
@@ -65,7 +65,7 @@ export default function StudentManagerView({ instituteType, mode, instId = "defa
 
   const shareWhatsApp = (s: StudentRow) => {
     const today = new Date().toLocaleDateString("en-IN");
-    const text = `*OFFICIAL FEE RECEIPT*%0AStudent: *${s.name}*%0AClass: ${s.class_name} (Roll #${s.class_roll_no})%0AScholar ID: ${s.roll_no}%0AAmount Verified: *₹${s.total_fee}*%0ADate: ${today}%0AStatus: *PAID / VERIFIED ✓*`;
+    const text = `*${instName.toUpperCase()}*%0A*OFFICIAL FEE RECEIPT*%0AStudent: *${s.name}*%0AClass: ${s.class_name} (Roll #${s.class_roll_no})%0AScholar ID: ${s.roll_no}%0AAmount Verified: *₹${s.total_fee}*%0ADate: ${today}%0AStatus: *PAID / VERIFIED ✓*`;
     window.open(`https://wa.me{text}`, "_blank");
   };
 
@@ -84,13 +84,21 @@ export default function StudentManagerView({ instituteType, mode, instId = "defa
 
       {receiptStu && (
         <div className="border-2 border-emerald-600 bg-emerald-50 p-4 rounded-2xl space-y-2">
-          <div className="flex justify-between items-center">
-            <p className="font-bold text-emerald-900">🧾 Official Fee Receipt</p>
+          <div className="flex justify-between items-center border-b border-emerald-200 pb-1.5">
+            <div>
+              <p className="font-bold text-blue-900 uppercase text-[11px]">{instName}</p>
+              <p className="font-bold text-emerald-900">🧾 Official Fee Receipt</p>
+            </div>
             <button onClick={() => setReceiptStu(null)} className="text-slate-500 font-bold">✕</button>
           </div>
           <p><strong>Student:</strong> {receiptStu.name} ({receiptStu.class_name} • Roll #{receiptStu.class_roll_no})</p>
           <p><strong>Scholar ID:</strong> {receiptStu.roll_no} • <strong>Date:</strong> {new Date().toLocaleDateString("en-IN")}</p>
-          <p className="text-sm font-bold text-emerald-800">Verified Fee Amount: ₹{receiptStu.total_fee} ✓</p>
+          <div className="flex justify-between items-end pt-1">
+            <p className="text-sm font-bold text-emerald-800">Verified Fee: ₹{receiptStu.total_fee} ✓</p>
+            <div className="text-right border-t border-slate-400 pt-0.5 px-2">
+              <p className="text-[10px] font-bold text-blue-900">Principal / Office Seal ✓</p>
+            </div>
+          </div>
           <div className="grid grid-cols-2 gap-2 pt-1">
             <button onClick={() => window.print()} className="bg-blue-700 text-white font-bold py-2 rounded-lg">🖨️ Print / Save PDF</button>
             <button onClick={() => shareWhatsApp(receiptStu)} className="bg-emerald-600 text-white font-bold py-2 rounded-lg">📲 WhatsApp Share</button>
