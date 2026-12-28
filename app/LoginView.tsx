@@ -27,6 +27,15 @@ export default function LoginView({ onLogin }: { onLogin: (role: Role, phone: st
         return;
       }
     }
+
+    if (role === "Student" && otp === "1234") {
+      const { data: stu } = await supabase.from("students").select("*").eq("roll_no", phone.trim()).limit(1);
+      if (stu && stu.length > 0) {
+        onLogin("Student", phone, stu[0].institute_type as InstituteType, `${stu[0].name} (${stu[0].class_name})`, stu[0].institute_id || "default");
+        return;
+      }
+    }
+
     if (otp === "1234") {
       onLogin(role, phone, instType, instType === "School" ? "Sunrise Public School" : instType === "College" ? "St. Xavier Degree College" : "Apex Career Academy", "default");
     } else {
@@ -54,7 +63,7 @@ export default function LoginView({ onLogin }: { onLogin: (role: Role, phone: st
     <div className="min-h-screen bg-slate-100 flex items-center justify-center p-4">
       <div className="w-full max-w-md bg-white rounded-3xl shadow-xl border border-slate-200 overflow-hidden">
         <div className="bg-blue-700 text-white p-6 text-center">
-          <span className="inline-block bg-white/20 text-[11px] font-semibold px-3 py-1 rounded-full mb-2">Smart Campus OS • Isolated Cloud</span>
+          <span className="inline-block bg-white/20 text-[11px] font-semibold px-3 py-1 rounded-full mb-2">Smart Campus OS • Verified Cloud</span>
           <h1 className="text-xl font-bold">{instType === "School" ? "Sunrise Public School" : instType === "College" ? "St. Xavier Degree College" : "Apex Career Academy"}</h1>
         </div>
 
@@ -73,12 +82,12 @@ export default function LoginView({ onLogin }: { onLogin: (role: Role, phone: st
 
           {step === "phone" ? (
             <>
-              <input type="tel" maxLength={10} placeholder="Registered 10-digit Mobile Number" value={phone} onChange={(e) => setPhone(e.target.value)} className="w-full border rounded-xl px-4 py-3 text-sm" />
-              <button onClick={() => (phone.length >= 10 ? setStep("otp") : setErr("Enter 10-digit mobile number"))} className="w-full bg-blue-700 text-white font-bold py-3 rounded-xl text-sm">Continue →</button>
+              <input placeholder={role === "Student" ? "Mobile Number or Scholar ID (SCH-2026-001)" : "Registered 10-digit Mobile Number"} value={phone} onChange={(e) => setPhone(e.target.value)} className="w-full border rounded-xl px-4 py-3 text-sm" />
+              <button onClick={() => (phone.trim().length >= 5 ? setStep("otp") : setErr("Enter valid Mobile or Scholar ID"))} className="w-full bg-blue-700 text-white font-bold py-3 rounded-xl text-sm">Continue →</button>
             </>
           ) : (
             <>
-              <input type="password" placeholder="Enter Secret Passcode / OTP (1234)" value={otp} onChange={(e) => setOtp(e.target.value)} className="w-full border rounded-xl px-4 py-3 text-sm text-center font-bold" />
+              <input type="password" placeholder="Enter Passcode / OTP (1234)" value={otp} onChange={(e) => setOtp(e.target.value)} className="w-full border rounded-xl px-4 py-3 text-sm text-center font-bold" />
               <button onClick={handleVerify} className="w-full bg-emerald-600 text-white font-bold py-3 rounded-xl text-sm">Verify & Login ✓</button>
             </>
           )}
