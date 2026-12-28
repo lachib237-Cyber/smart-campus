@@ -5,41 +5,56 @@ import { supabase } from "./supabase";
 interface StudentRow {
   id: number;
   roll_no: string;
+  class_roll_no: number;
   name: string;
   class_name: string;
   status: string;
   total_fee: number;
-  paid_fee: number;
 }
 
 export default function StudentManagerView({ instituteType, mode }: { instituteType: string; mode: "Classes" | "Fees" }) {
   const [students, setStudents] = useState<StudentRow[]>([]);
   const [tab, setTab] = useState<"Active" | "Alumni">("Active");
   const [search, setSearch] = useState("");
+  const [idPrefix, setIdPrefix] = useState("SCH-2026-");
   const [name, setName] = useState("");
-  const [rollNo, setRollNo] = useState("");
   const [className, setClassName] = useState("Nursery");
   const [fee, setFee] = useState("30000");
+  const [receiptStu, setReceiptStu] = useState<StudentRow | null>(null);
 
-  const loadStudents = async () => {
-    const { data } = await supabase.from("students").select("*").eq("institute_type", instituteType).order("id", { ascending: false });
-    if (data) setStudents(data);
+  const syncRollNumbers = async (list: StudentRow[]) => {
+    const classes = Array.from(new Set(list.filter((s) => s.status === "Active").map((s) => s.class_name)));
+    for (const cls of classes) {
+      const sorted = list.filter((s) => s.status === "Active" && s.class_name === cls).sort((a, b) => a.name.localeCompare(b.name));
+      for (let i = 0; i < sorted.length; i++) {
+        if (sorted[i].class_roll_no !== i + 1) {
+          await supabase.from("students").update({ class_roll_no: i + 1 }).eq("id", sorted[i].id);
+        }
+      }
+    }
   };
 
-  useEffect(() => {
-    loadStudents();
-  }, [instituteType]);
+  const loadStudents = async () => {
+    const { data } = await supabase.from("students").select("*").eq("institute_type", instituteType);
+    if (data) {
+      await syncRollNumbers(data);
+      const fresh = await supabase.from("students").select("*").eq("institute_type", instituteType).order("class_roll_no", { ascending: true });
+      if (fresh.data) setStudents(fresh.data);
+    }
+  };
+
+  useEffect(() => { loadStudents(); }, [instituteType]);
 
   const addStudent = async () => {
-    if (!name.trim() || !rollNo.trim()) return;
-    await supabase.from("students").insert([{ institute_type: instituteType, roll_no: rollNo, name, class_name: className, status: "Active", total_fee: Number(fee) || 30000, paid_fee: 0 }]);
-    setName(""); setRollNo("");
+    if (!name.trim()) return;
+    const autoScholarId = `${idPrefix}${String(students.length + 1).padStart(3, "0")}`;
+    await supabase.from("students").insert([{ institute_type: instituteType, roll_no: autoScholarId, class_roll_no: 1, name: name.trim(), class_name: className, status: "Active", total_fee: Number(fee) || 30000, paid_fee: 0 }]);
+    setName("");
     loadStudents();
   };
 
   const toggleStatus = async (s: StudentRow) => {
-    const next = s.status === "Active" ? "Left / Passed-Out" : "Active";
-    await supabase.from("students").update({ status: next }).eq("id", s.id);
+    await supabase.from("students").update({ status: s.status === "Active" ? "Left / Passed-Out" : "Active" }).eq("id", s.id);
     loadStudents();
   };
 
@@ -48,31 +63,58 @@ export default function StudentManagerView({ instituteType, mode }: { instituteT
     loadStudents();
   };
 
+  const shareWhatsApp = (s: StudentRow) => {
+    const today = new Date().toLocaleDateString("en-IN");
+    const text = `*OFFICIAL FEE RECEIPT*%0AStudent: *${s.name}*%0AClass: ${s.class_name} (Roll #${s.class_roll_no})%0AScholar ID: ${s.roll_no}%0AAmount Verified: *₹${s.total_fee}*%0ADate: ${today}%0AStatus: *PAID / VERIFIED ✓*`;
+    window.open(`https://wa.me{text}`, "_blank");
+  };
+
   const activeCount = students.filter((s) => s.status === "Active").length;
-  const filtered = students.filter((s) => (mode === "Fees" ? s.status === "Active" : tab === "Active" ? s.status === "Active" : s.status !== "Active") && (s.name.toLowerCase().includes(search.toLowerCase()) || s.roll_no.toLowerCase().includes(search.toLowerCase())));
+  const filtered = students
+    .filter((s) => (mode === "Fees" ? s.status === "Active" : tab === "Active" ? s.status === "Active" : s.status !== "Active"))
+    .filter((s) => s.name.toLowerCase().includes(search.toLowerCase()) || s.roll_no.toLowerCase().includes(search.toLowerCase()) || String(s.class_roll_no) === search.trim())
+    .sort((a, b) => a.class_name.localeCompare(b.class_name) || a.class_roll_no - b.class_roll_no);
 
   return (
     <div className="space-y-3 text-xs">
       <div className="bg-blue-700 text-white p-3.5 rounded-2xl flex justify-between items-center">
-        <div><p className="text-[11px] text-blue-200">Live Active Students</p><p className="text-lg font-bold">{activeCount} Current Students</p></div>
-        <span className="text-[10px] bg-white/20 px-2 py-1 rounded-full">Cloud Synced ✓</span>
+        <div><p className="text-[11px] text-blue-200">Overall Active Strength</p><p className="text-lg font-bold">{activeCount} Current Students</p></div>
+        <span className="text-[10px] bg-white/20 px-2 py-1 rounded-full">Auto A-Z Roll No. ✓</span>
       </div>
 
-      <input placeholder="🔍 Search by Student Name or Roll No..." value={search} onChange={(e) => setSearch(e.target.value)} className="w-full border border-blue-300 rounded-xl p-2.5 bg-white" />
+      {receiptStu && (
+        <div className="border-2 border-emerald-600 bg-emerald-50 p-4 rounded-2xl space-y-2">
+          <div className="flex justify-between items-center">
+            <p className="font-bold text-emerald-900">🧾 Official Fee Receipt</p>
+            <button onClick={() => setReceiptStu(null)} className="text-slate-500 font-bold">✕</button>
+          </div>
+          <p><strong>Student:</strong> {receiptStu.name} ({receiptStu.class_name} • Roll #{receiptStu.class_roll_no})</p>
+          <p><strong>Scholar ID:</strong> {receiptStu.roll_no} • <strong>Date:</strong> {new Date().toLocaleDateString("en-IN")}</p>
+          <p className="text-sm font-bold text-emerald-800">Verified Fee Amount: ₹{receiptStu.total_fee} ✓</p>
+          <div className="grid grid-cols-2 gap-2 pt-1">
+            <button onClick={() => window.print()} className="bg-blue-700 text-white font-bold py-2 rounded-lg">🖨️ Print / Save PDF</button>
+            <button onClick={() => shareWhatsApp(receiptStu)} className="bg-emerald-600 text-white font-bold py-2 rounded-lg">📲 WhatsApp Share</button>
+          </div>
+        </div>
+      )}
+
+      <input placeholder="🔍 Search Name, Roll No (1, 2) or Scholar ID..." value={search} onChange={(e) => setSearch(e.target.value)} className="w-full border border-blue-300 rounded-xl p-2.5 bg-white" />
 
       {mode === "Classes" && (
         <>
           <div className="border p-3 rounded-2xl bg-slate-50 space-y-2">
-            <p className="font-bold text-slate-800">+ Add New Student to Cloud:</p>
-            <div className="grid grid-cols-2 gap-2">
-              <input placeholder="Roll No (STU-101)" value={rollNo} onChange={(e) => setRollNo(e.target.value)} className="border rounded-lg p-2 bg-white" />
-              <input placeholder="Class (Nursery, 9-A)" value={className} onChange={(e) => setClassName(e.target.value)} className="border rounded-lg p-2 bg-white" />
+            <div className="flex justify-between items-center">
+              <p className="font-bold text-slate-800">+ New Admission (Auto Roll No.)</p>
+              <input value={idPrefix} onChange={(e) => setIdPrefix(e.target.value)} className="w-24 border rounded px-1.5 py-0.5 text-[11px] font-bold text-blue-700 bg-white" />
             </div>
             <div className="grid grid-cols-2 gap-2">
               <input placeholder="Student Full Name" value={name} onChange={(e) => setName(e.target.value)} className="border rounded-lg p-2 bg-white" />
-              <input placeholder="Annual Fee (30000)" value={fee} onChange={(e) => setFee(e.target.value)} className="border rounded-lg p-2 bg-white" />
+              <input placeholder="Class (Nursery, 9-A)" value={className} onChange={(e) => setClassName(e.target.value)} className="border rounded-lg p-2 bg-white" />
             </div>
-            <button onClick={addStudent} className="w-full bg-blue-700 text-white font-bold py-2 rounded-lg">Save Student ☁️</button>
+            <div className="flex gap-2">
+              <input placeholder="Annual Fee (30000)" value={fee} onChange={(e) => setFee(e.target.value)} className="flex-1 border rounded-lg p-2 bg-white" />
+              <button onClick={addStudent} className="bg-blue-700 text-white font-bold px-4 rounded-lg">Save ☁️</button>
+            </div>
           </div>
 
           <div className="grid grid-cols-2 gap-1 bg-slate-200 p-1 rounded-xl">
@@ -85,17 +127,22 @@ export default function StudentManagerView({ instituteType, mode }: { instituteT
       {filtered.map((s) => (
         <div key={s.id} className="border p-3 rounded-xl bg-white space-y-1.5">
           <div className="flex justify-between items-center">
-            <span className="font-bold text-slate-800">{s.name} ({s.roll_no}) • {s.class_name}</span>
-            <button onClick={() => toggleStatus(s)} className="text-[10px] bg-slate-100 px-2 py-0.5 rounded font-bold text-blue-700">
+            <div>
+              <span className="bg-blue-100 text-blue-800 font-bold px-2 py-0.5 rounded mr-1.5">Roll #{s.class_roll_no}</span>
+              <span className="font-bold text-slate-800">{s.name}</span>
+              <p className="text-[11px] text-slate-500 mt-0.5">{s.class_name} • ID: {s.roll_no}</p>
+            </div>
+            <button onClick={() => toggleStatus(s)} className="text-[10px] bg-slate-100 px-2 py-1 rounded font-bold text-blue-700">
               {s.status === "Active" ? "Mark Left/PassOut" : "Restore Active"}
             </button>
           </div>
           {mode === "Fees" && (
-            <div className="flex justify-between items-center pt-1 border-t">
+            <div className="flex justify-between items-center pt-1.5 border-t">
               <span>Fee: <strong>₹{s.total_fee}</strong></span>
               <div className="flex gap-1">
                 <button onClick={() => adjustFee(s, -1000)} className="bg-rose-100 text-rose-700 font-bold px-2 py-1 rounded">-1000</button>
                 <button onClick={() => adjustFee(s, 1000)} className="bg-emerald-100 text-emerald-700 font-bold px-2 py-1 rounded">+1000</button>
+                <button onClick={() => setReceiptStu(s)} className="bg-blue-700 text-white font-bold px-2.5 py-1 rounded">🧾 Receipt</button>
               </div>
             </div>
           )}
