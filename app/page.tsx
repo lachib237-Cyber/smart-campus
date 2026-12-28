@@ -34,7 +34,7 @@ export default function Home() {
         <div className="p-5">
           {user.role === "Student" && <StudentView instituteType={user.instType} />}
           {user.role === "Teacher" && <TeacherView />}
-          {user.role === "Principal" && <PrincipalView instituteType={user.instType} />}
+          {user.role === "Principal" && <PrincipalView instituteType={user.instType} instId={user.instId} />}
         </div>
       </div>
     </div>
