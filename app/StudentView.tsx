@@ -4,7 +4,7 @@ import { supabase } from "./supabase";
 import BusManagerView from "./BusManagerView";
 
 type InstituteType = "School" | "College" | "Coaching";
-type StudentScreen = "Home" | "Notice" | "Attendance" | "Marks" | "Timetable" | "Fees" | "Bus" | "IDCard";
+type StudentScreen = "Home" | "Notice" | "Attendance" | "Marks" | "Timetable" | "Fees" | "Bus" | "IDCard" | "Docs";
 
 export default function StudentView({ instituteType }: { instituteType: InstituteType }) {
   const [openScreen, setOpenScreen] = useState<StudentScreen>("Home");
@@ -14,12 +14,17 @@ export default function StudentView({ instituteType }: { instituteType: Institut
   const [notices, setNotices] = useState<{ id: number; title: string; body: string }[]>([]);
   const [schedule, setSchedule] = useState("09:00 AM Maths | 10:00 AM Science | 11:00 AM English");
   const [marks, setMarks] = useState<{ id: number; exam_type: string; subject: string; score: string }[]>([]);
+  const [myDocs, setMyDocs] = useState<{ id: number; doc_title: string; doc_data: string; uploaded_at: string }[]>([]);
+  const [docTitle, setDocTitle] = useState("Aadhaar Card");
+  const [fileData, setFileData] = useState("");
+  const [docMsg, setDocMsg] = useState("");
 
   const loadStudentCloud = async () => {
     const { data: stu } = await supabase.from("students").select("*").eq("roll_no", scholarId.trim()).limit(1);
     const activeStu = stu && stu.length > 0 ? stu[0] : null;
     setStudentInfo(activeStu);
     const cls = activeStu ? activeStu.class_name : "Nursery";
+    const sName = activeStu ? activeStu.name : "Aarav Sharma";
 
     const { data: nData } = await supabase.from("notices").select("*").eq("institute_type", instituteType).order("id", { ascending: false });
     if (nData) setNotices(nData);
@@ -30,6 +35,9 @@ export default function StudentView({ instituteType }: { instituteType: Institut
     const { data: mData } = await supabase.from("marks").select("*").eq("class_name", cls).order("id", { ascending: false });
     if (mData) setMarks(mData);
 
+    const { data: dData } = await supabase.from("student_docs").select("*").eq("student_name", sName).order("id", { ascending: false });
+    if (dData) setMyDocs(dData);
+
     if (activeStu) {
       const { data: aData } = await supabase.from("attendance").select("*").eq("student_id", activeStu.id);
       if (aData) setAttStats({ total: aData.length, present: aData.filter((x) => x.status === "Present").length });
@@ -38,10 +46,34 @@ export default function StudentView({ instituteType }: { instituteType: Institut
 
   useEffect(() => { loadStudentCloud(); }, [scholarId, instituteType, openScreen]);
 
+  const handleFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 1500000) { setDocMsg("⚠️ File 1.5 MB se chhoti chunein!"); return; }
+    const reader = new FileReader();
+    reader.onload = () => { setFileData(reader.result as string); setDocMsg(`✓ Selected: ${file.name}`); };
+    reader.readAsDataURL(file);
+  };
+
+  const uploadMyDoc = async () => {
+    if (!docTitle.trim() || !fileData) { setDocMsg("⚠️ Document name aur file chunein!"); return; }
+    const sName = studentInfo ? studentInfo.name : "Aarav Sharma";
+    const cls = studentInfo ? studentInfo.class_name : "Nursery";
+    const roll = studentInfo ? studentInfo.class_roll_no : 1;
+    await supabase.from("student_docs").insert([{
+      institute_id: "default", class_name: cls, student_name: sName, class_roll_no: roll,
+      doc_title: docTitle.trim(), doc_data: fileData, uploaded_at: new Date().toLocaleDateString("en-IN")
+    }]);
+    setFileData("");
+    setDocMsg("✓ Document uploaded to School Cloud!");
+    loadStudentCloud();
+  };
+
   const cards: { id: StudentScreen; title: string; sub: string; icon: string }[] = [
     { id: "Notice", title: "Live Notices", sub: "Principal Cloud Circulars", icon: "📢" },
     { id: "Attendance", title: "My Attendance", sub: attStats.total > 0 ? `${attStats.present}/${attStats.total} Days Present` : "Live Cloud Sheet", icon: "✅" },
     { id: "Marks", title: "Report Card & PDF", sub: "Live Marks & Print", icon: "📜" },
+    { id: "Docs", title: "Upload Documents", sub: "Aadhaar, Birth Cert, TC", icon: "📂" },
     { id: "Timetable", title: "Class Timetable", sub: "Live Cloud Schedule", icon: "📅" },
     { id: "Fees", title: "Live Fee Card", sub: studentInfo ? `Total: ₹${studentInfo.total_fee}` : "Cloud Fee Status", icon: "💳" },
     { id: "Bus", title: "Bus & Driver Call", sub: "Live Cloud Route", icon: "🚌" },
@@ -52,6 +84,24 @@ export default function StudentView({ instituteType }: { instituteType: Institut
     return (
       <div className="text-xs space-y-3">
         <button onClick={() => setOpenScreen("Home")} className="font-semibold text-blue-700 bg-blue-50 px-3 py-1.5 rounded-lg">← Back to Student Home</button>
+
+        {openScreen === "Docs" && (
+          <div className="space-y-3">
+            <div className="border p-3 rounded-2xl bg-slate-50 space-y-2">
+              <p className="font-bold text-blue-900">📂 Upload My Documents to School</p>
+              <input placeholder="Document Name (Aadhaar, Birth Cert, TC)" value={docTitle} onChange={(e) => setDocTitle(e.target.value)} className="w-full border rounded-lg p-2 bg-white" />
+              <input type="file" accept="image/*,.pdf" onChange={handleFile} className="w-full text-[11px] bg-white p-1.5 border rounded-lg" />
+              <button onClick={uploadMyDoc} className="w-full bg-blue-700 text-white font-bold py-2 rounded-lg">Upload Document ☁️</button>
+              {docMsg && <p className="text-center font-bold text-emerald-700">{docMsg}</p>}
+            </div>
+            {myDocs.map((d) => (
+              <div key={d.id} className="border p-3 rounded-xl bg-white flex justify-between items-center">
+                <div><p className="font-bold">📄 {d.doc_title}</p><p className="text-[11px] text-slate-500">{d.uploaded_at}</p></div>
+                <a href={d.doc_data} download={d.doc_title} className="bg-emerald-100 text-emerald-700 font-bold px-2.5 py-1 rounded-lg">Download</a>
+              </div>
+            ))}
+          </div>
+        )}
 
         {openScreen === "Notice" && (notices.length === 0 ? <p className="text-slate-400 text-center py-4">No live notices yet.</p> : notices.map((n) => (
           <div key={n.id} className="border p-3 rounded-xl bg-slate-50"><p className="font-bold text-blue-900">{n.title}</p><p className="text-slate-600 mt-1">{n.body}</p></div>

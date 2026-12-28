@@ -2,8 +2,9 @@
 import { useState } from "react";
 import BusManagerView from "./BusManagerView";
 import TeacherAcademicView from "./TeacherAcademicView";
+import StudentDocsView from "./StudentDocsView";
 
-type TeacherScreen = "Home" | "Notice" | "Attendance" | "Marks" | "Timetable" | "Bus" | "Salary";
+type TeacherScreen = "Home" | "Notice" | "Attendance" | "Marks" | "Docs" | "Timetable" | "Bus" | "Salary";
 
 export default function TeacherView() {
   const [screen, setScreen] = useState<TeacherScreen>("Home");
@@ -20,6 +21,7 @@ export default function TeacherView() {
     { id: "Notice", title: "Class Homework", subtitle: "Class-Wise Update Only", icon: "📢" },
     { id: "Attendance", title: "Take Attendance", subtitle: "Roll-No.-Wise Cloud Sheet", icon: "✅" },
     { id: "Marks", title: "Enter Marks", subtitle: "Roll-No.-Wise Cloud Marks", icon: "📊" },
+    { id: "Docs", title: "Class Documents", subtitle: "Class Teacher Roll-Wise Files", icon: "📂" },
     { id: "Timetable", title: "My Timetable", subtitle: "Assigned Schedule", icon: "📅" },
     { id: "Bus", title: "Bus Routes & Call", subtitle: "Live Cloud Timing & Call", icon: "🚌" },
     { id: "Salary", title: "My Payment", subtitle: "Salary Received / Due", icon: "💰" },
@@ -37,6 +39,8 @@ export default function TeacherView() {
         >
           ← {selectedClass ? "Back to Classes" : "Back to Teacher Home"}
         </button>
+
+        {screen === "Docs" && <StudentDocsView instituteType="School" instId="default" />}
 
         {screen === "Notice" && (
           <div className="border p-4 rounded-2xl bg-slate-50 space-y-2">
