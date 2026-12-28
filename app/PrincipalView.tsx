@@ -55,10 +55,10 @@ export default function PrincipalView({ instituteType, instId = "default" }: { i
           ← {selectedClass ? "Back to Classes" : "Back to Principal Home"}
         </button>
 
-        {screen === "Notice" && <NoticeBoardView instituteType={instituteType} />}
+        {screen === "Notice" && <NoticeBoardView instituteType={instituteType} instId={instId} />}
         {screen === "Bus" && <BusManagerView instituteType={instituteType} canEdit={true} />}
-        {screen === "Classes" && <StudentManagerView instituteType={instituteType} mode="Classes" />}
-        {screen === "StudentFees" && <StudentManagerView instituteType={instituteType} mode="Fees" />}
+        {screen === "Classes" && <StudentManagerView instituteType={instituteType} mode="Classes" instId={instId} />}
+        {screen === "StudentFees" && <StudentManagerView instituteType={instituteType} mode="Fees" instId={instId} />}
         {screen === "Documents" && <StudentDocsView instituteType={instituteType} instId={instId} />}
 
         {(screen === "Teachers" || screen === "Timetable") && (

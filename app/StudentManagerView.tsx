@@ -12,7 +12,7 @@ interface StudentRow {
   total_fee: number;
 }
 
-export default function StudentManagerView({ instituteType, mode }: { instituteType: string; mode: "Classes" | "Fees" }) {
+export default function StudentManagerView({ instituteType, mode, instId = "default" }: { instituteType: string; mode: "Classes" | "Fees"; instId?: string }) {
   const [students, setStudents] = useState<StudentRow[]>([]);
   const [tab, setTab] = useState<"Active" | "Alumni">("Active");
   const [search, setSearch] = useState("");
@@ -35,20 +35,20 @@ export default function StudentManagerView({ instituteType, mode }: { instituteT
   };
 
   const loadStudents = async () => {
-    const { data } = await supabase.from("students").select("*").eq("institute_type", instituteType);
+    const { data } = await supabase.from("students").select("*").eq("institute_type", instituteType).eq("institute_id", instId);
     if (data) {
       await syncRollNumbers(data);
-      const fresh = await supabase.from("students").select("*").eq("institute_type", instituteType).order("class_roll_no", { ascending: true });
+      const fresh = await supabase.from("students").select("*").eq("institute_type", instituteType).eq("institute_id", instId).order("class_roll_no", { ascending: true });
       if (fresh.data) setStudents(fresh.data);
     }
   };
 
-  useEffect(() => { loadStudents(); }, [instituteType]);
+  useEffect(() => { loadStudents(); }, [instituteType, instId]);
 
   const addStudent = async () => {
     if (!name.trim()) return;
     const autoScholarId = `${idPrefix}${String(students.length + 1).padStart(3, "0")}`;
-    await supabase.from("students").insert([{ institute_type: instituteType, roll_no: autoScholarId, class_roll_no: 1, name: name.trim(), class_name: className, status: "Active", total_fee: Number(fee) || 30000, paid_fee: 0 }]);
+    await supabase.from("students").insert([{ institute_type: instituteType, institute_id: instId, roll_no: autoScholarId, class_roll_no: 1, name: name.trim(), class_name: className, status: "Active", total_fee: Number(fee) || 30000, paid_fee: 0 }]);
     setName("");
     loadStudents();
   };
