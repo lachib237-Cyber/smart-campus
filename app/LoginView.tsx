@@ -5,7 +5,7 @@ import { supabase } from "./supabase";
 type Role = "Principal" | "Teacher" | "Student" | "Founder";
 type InstituteType = "School" | "College" | "Coaching";
 
-export default function LoginView({ onLogin }: { onLogin: (role: Role, phone: string, instType: InstituteType, instName: string) => void }) {
+export default function LoginView({ onLogin }: { onLogin: (role: Role, phone: string, instType: InstituteType, instName: string, instId: string) => void }) {
   const [instType, setInstType] = useState<InstituteType>("School");
   const [role, setRole] = useState<Role>("Student");
   const [phone, setPhone] = useState("");
@@ -14,6 +14,8 @@ export default function LoginView({ onLogin }: { onLogin: (role: Role, phone: st
   const [founderKey, setFounderKey] = useState("");
   const [err, setErr] = useState("");
 
+  const masterPasscode = process.env.NEXT_PUBLIC_FOUNDER_PASSCODE || "9999";
+
   const handleVerify = async () => {
     setErr("");
     if (role === "Principal") {
@@ -21,12 +23,12 @@ export default function LoginView({ onLogin }: { onLogin: (role: Role, phone: st
       if (data && data.length > 0) {
         if (!data[0].is_active) { setErr("Account Locked! Contact Smart Campus Admin."); return; }
         if (data[0].passcode !== otp.trim()) { setErr("Wrong Passcode!"); return; }
-        onLogin("Principal", phone, data[0].inst_type as InstituteType, data[0].inst_name);
+        onLogin("Principal", phone, data[0].inst_type as InstituteType, data[0].inst_name, `inst_${data[0].id}`);
         return;
       }
     }
     if (otp === "1234") {
-      onLogin(role, phone, instType, instType === "School" ? "Sunrise Public School" : instType === "College" ? "St. Xavier Degree College" : "Apex Career Academy");
+      onLogin(role, phone, instType, instType === "School" ? "Sunrise Public School" : instType === "College" ? "St. Xavier Degree College" : "Apex Career Academy", "default");
     } else {
       setErr("Invalid OTP / Passcode!");
     }
@@ -39,7 +41,7 @@ export default function LoginView({ onLogin }: { onLogin: (role: Role, phone: st
           <h2 className="text-lg font-bold text-amber-400">🔒 Founder Master Login</h2>
           <input type="password" placeholder="Enter Master Secret Code" value={founderKey} onChange={(e) => setFounderKey(e.target.value)} className="w-full p-3 rounded-xl bg-slate-900 border border-slate-700 text-sm" />
           {err && <p className="text-rose-400 text-xs font-bold">{err}</p>}
-          <button onClick={() => (founderKey === "9999" ? onLogin("Founder", "Admin", "School", "Founder") : setErr("Wrong Master Code!"))} className="w-full bg-amber-500 text-slate-950 font-bold py-3 rounded-xl text-sm">
+          <button onClick={() => (founderKey === masterPasscode ? onLogin("Founder", "Admin", "School", "Founder", "admin") : setErr("Wrong Master Code!"))} className="w-full bg-amber-500 text-slate-950 font-bold py-3 rounded-xl text-sm">
             Open Control Center 🚀
           </button>
           <button onClick={() => { setStep("phone"); setErr(""); }} className="w-full text-xs text-slate-400">← Back to Campus Login</button>
@@ -52,7 +54,7 @@ export default function LoginView({ onLogin }: { onLogin: (role: Role, phone: st
     <div className="min-h-screen bg-slate-100 flex items-center justify-center p-4">
       <div className="w-full max-w-md bg-white rounded-3xl shadow-xl border border-slate-200 overflow-hidden">
         <div className="bg-blue-700 text-white p-6 text-center">
-          <span className="inline-block bg-white/20 text-[11px] font-semibold px-3 py-1 rounded-full mb-2">Smart Campus OS • Secure Login</span>
+          <span className="inline-block bg-white/20 text-[11px] font-semibold px-3 py-1 rounded-full mb-2">Smart Campus OS • Isolated Cloud</span>
           <h1 className="text-xl font-bold">{instType === "School" ? "Sunrise Public School" : instType === "College" ? "St. Xavier Degree College" : "Apex Career Academy"}</h1>
         </div>
 

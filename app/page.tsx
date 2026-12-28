@@ -10,10 +10,10 @@ type Role = "Principal" | "Teacher" | "Student" | "Founder";
 type InstituteType = "School" | "College" | "Coaching";
 
 export default function Home() {
-  const [user, setUser] = useState<{ role: Role; phone: string; instType: InstituteType; instName: string } | null>(null);
+  const [user, setUser] = useState<{ role: Role; phone: string; instType: InstituteType; instName: string; instId: string } | null>(null);
 
   if (!user) {
-    return <LoginView onLogin={(role, phone, instType, instName) => setUser({ role, phone, instType, instName })} />;
+    return <LoginView onLogin={(role, phone, instType, instName, instId) => setUser({ role, phone, instType, instName, instId })} />;
   }
 
   if (user.role === "Founder") {
@@ -25,7 +25,7 @@ export default function Home() {
       <div className="max-w-md mx-auto bg-white rounded-3xl shadow-lg border border-slate-200 overflow-hidden">
         <div className="bg-blue-700 text-white p-5 flex justify-between items-center">
           <div>
-            <p className="text-[11px] text-blue-200 uppercase font-semibold">{user.instType} • {user.role} Portal</p>
+            <p className="text-[11px] text-blue-200 uppercase font-semibold">{user.instType} • {user.role} • {user.instId}</p>
             <h1 className="text-lg font-bold">{user.instName}</h1>
           </div>
           <button onClick={() => setUser(null)} className="bg-white/20 hover:bg-white/30 text-xs font-semibold px-3 py-1.5 rounded-xl">Logout</button>
