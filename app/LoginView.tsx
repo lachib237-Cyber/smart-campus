@@ -12,9 +12,16 @@ export default function LoginView({ onLogin }: { onLogin: (role: Role, phone: st
   const [otp, setOtp] = useState("");
   const [step, setStep] = useState<"phone" | "otp" | "founder">("phone");
   const [founderKey, setFounderKey] = useState("");
+  const [tapCount, setTapCount] = useState(0);
   const [err, setErr] = useState("");
 
   const masterPasscode = process.env.NEXT_PUBLIC_FOUNDER_PASSCODE || "9999";
+
+  const handleSecretTap = () => {
+    const next = tapCount + 1;
+    setTapCount(next);
+    if (next >= 3) { setStep("founder"); setTapCount(0); setErr(""); }
+  };
 
   const handleVerify = async () => {
     setErr("");
@@ -50,7 +57,7 @@ export default function LoginView({ onLogin }: { onLogin: (role: Role, phone: st
     }
 
     if (cleanCode === "1234") {
-      onLogin(role, cleanId, instType, instType === "School" ? "Sunrise Public School" : instType === "College" ? "St. Xavier Degree College" : "Apex Career Academy", "default");
+      onLogin(role, cleanId, instType, `Smart Campus (${instType})`, "default");
     } else {
       setErr("Invalid Mobile/ID or Passcode!");
     }
@@ -75,9 +82,13 @@ export default function LoginView({ onLogin }: { onLogin: (role: Role, phone: st
   return (
     <div className="min-h-screen bg-slate-100 flex items-center justify-center p-4">
       <div className="w-full max-w-md bg-white rounded-3xl shadow-xl border border-slate-200 overflow-hidden">
-        <div className="bg-blue-700 text-white p-6 text-center">
-          <span className="inline-block bg-white/20 text-[11px] font-semibold px-3 py-1 rounded-full mb-2">Smart Campus OS • Verified Cloud</span>
-          <h1 className="text-xl font-bold">{instType === "School" ? "Sunrise Public School" : instType === "College" ? "St. Xavier Degree College" : "Apex Career Academy"}</h1>
+        <div className="bg-gradient-to-r from-blue-800 to-blue-600 text-white p-6 text-center">
+          <img src="/icon.svg" alt="Smart Campus Logo" className="w-12 h-12 mx-auto mb-2 rounded-2xl shadow-md" />
+          <span onClick={handleSecretTap} className="inline-block bg-white/20 text-[11px] font-semibold px-3 py-1 rounded-full mb-1 cursor-pointer select-none">
+            Verified Cloud ERP
+          </span>
+          <h1 className="text-xl font-bold">Smart Campus OS</h1>
+          <p className="text-[11px] text-blue-100 mt-0.5">All-in-One {instType} Management Portal</p>
         </div>
 
         <div className="p-6 space-y-4">
@@ -106,9 +117,6 @@ export default function LoginView({ onLogin }: { onLogin: (role: Role, phone: st
           )}
 
           {err && <p className="text-center text-xs font-bold text-rose-600">{err}</p>}
-          <div className="pt-2 border-t text-center">
-            <button onClick={() => { setStep("founder"); setErr(""); }} className="text-[11px] font-bold text-slate-400 hover:text-blue-700">🔒 Founder Admin</button>
-          </div>
         </div>
       </div>
     </div>
