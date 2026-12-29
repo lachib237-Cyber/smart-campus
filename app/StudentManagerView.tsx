@@ -10,6 +10,8 @@ interface StudentRow {
   class_name: string;
   status: string;
   total_fee: number;
+  parent_phone?: string;
+  passcode?: string;
 }
 
 export default function StudentManagerView({ instituteType, mode, instId = "default", instName = "Sunrise Public School" }: { instituteType: string; mode: "Classes" | "Fees"; instId?: string; instName?: string }) {
@@ -20,6 +22,8 @@ export default function StudentManagerView({ instituteType, mode, instId = "defa
   const [name, setName] = useState("");
   const [className, setClassName] = useState("Nursery");
   const [fee, setFee] = useState("30000");
+  const [parentPhone, setParentPhone] = useState("");
+  const [stuPasscode, setStuPasscode] = useState("4321");
   const [receiptStu, setReceiptStu] = useState<StudentRow | null>(null);
 
   const syncRollNumbers = async (list: StudentRow[]) => {
@@ -48,8 +52,12 @@ export default function StudentManagerView({ instituteType, mode, instId = "defa
   const addStudent = async () => {
     if (!name.trim()) return;
     const autoScholarId = `${idPrefix}${String(students.length + 1).padStart(3, "0")}`;
-    await supabase.from("students").insert([{ institute_type: instituteType, institute_id: instId, roll_no: autoScholarId, class_roll_no: 1, name: name.trim(), class_name: className, status: "Active", total_fee: Number(fee) || 30000, paid_fee: 0 }]);
-    setName("");
+    await supabase.from("students").insert([{
+      institute_type: instituteType, institute_id: instId, roll_no: autoScholarId, class_roll_no: 1,
+      name: name.trim(), class_name: className, status: "Active", total_fee: Number(fee) || 30000, paid_fee: 0,
+      parent_phone: parentPhone.trim(), passcode: stuPasscode.trim() || "4321"
+    }]);
+    setName(""); setParentPhone("");
     loadStudents();
   };
 
@@ -119,6 +127,10 @@ export default function StudentManagerView({ instituteType, mode, instId = "defa
               <input placeholder="Student Full Name" value={name} onChange={(e) => setName(e.target.value)} className="border rounded-lg p-2 bg-white" />
               <input placeholder="Class (Nursery, 9-A)" value={className} onChange={(e) => setClassName(e.target.value)} className="border rounded-lg p-2 bg-white" />
             </div>
+            <div className="grid grid-cols-2 gap-2">
+              <input placeholder="Parent Mobile (10-digit)" value={parentPhone} onChange={(e) => setParentPhone(e.target.value)} className="border rounded-lg p-2 bg-white" />
+              <input placeholder="Set Login Passcode" value={stuPasscode} onChange={(e) => setStuPasscode(e.target.value)} className="border rounded-lg p-2 bg-white font-bold text-blue-700" />
+            </div>
             <div className="flex gap-2">
               <input placeholder="Annual Fee (30000)" value={fee} onChange={(e) => setFee(e.target.value)} className="flex-1 border rounded-lg p-2 bg-white" />
               <button onClick={addStudent} className="bg-blue-700 text-white font-bold px-4 rounded-lg">Save ☁️</button>
@@ -138,7 +150,7 @@ export default function StudentManagerView({ instituteType, mode, instId = "defa
             <div>
               <span className="bg-blue-100 text-blue-800 font-bold px-2 py-0.5 rounded mr-1.5">Roll #{s.class_roll_no}</span>
               <span className="font-bold text-slate-800">{s.name}</span>
-              <p className="text-[11px] text-slate-500 mt-0.5">{s.class_name} • ID: {s.roll_no}</p>
+              <p className="text-[11px] text-slate-500 mt-0.5">{s.class_name} • ID: {s.roll_no} • 🔑 {s.passcode || "1234"}</p>
             </div>
             <button onClick={() => toggleStatus(s)} className="text-[10px] bg-slate-100 px-2 py-1 rounded font-bold text-blue-700">
               {s.status === "Active" ? "Mark Left/PassOut" : "Restore Active"}

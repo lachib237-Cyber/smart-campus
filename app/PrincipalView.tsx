@@ -17,33 +17,35 @@ export default function PrincipalView({ instituteType, instId = "default" }: { i
 
   const classList = instituteType === "School" ? ["Nursery", "LKG", "UKG", "Class 1", "Class 5", "Class 9-A", "Class 10-A", "Class 12"] : instituteType === "College" ? ["Sem 1", "Sem 2", "Sem 3", "Sem 4", "Sem 5", "Sem 6"] : ["Target JEE", "Target NEET", "UPSC Batch"];
   const [activeClass, setActiveClass] = useState(classList[0]);
-  const [teachers, setTeachers] = useState<{ id: number; name: string; class_name: string; subject: string; is_class_teacher: boolean }[]>([]);
+  const [teachers, setTeachers] = useState<{ id: number; name: string; class_name: string; subject: string; is_class_teacher: boolean; phone?: string; passcode?: string }[]>([]);
   const [tName, setTName] = useState("");
   const [tSub, setTSub] = useState("");
+  const [tPhone, setTPhone] = useState("");
+  const [tPass, setTPass] = useState("2468");
   const [isCT, setIsCT] = useState(false);
   const [schedule, setSchedule] = useState("09:00 AM Maths | 10:00 AM Science | 11:00 AM English");
   const [savedMsg, setSavedMsg] = useState("");
 
   useEffect(() => {
     if (screen === "Teachers") {
-      supabase.from("teachers_list").select("*").eq("institute_type", instituteType).order("id", { ascending: false }).then(({ data }) => { if (data) setTeachers(data); });
+      supabase.from("teachers_list").select("*").eq("institute_type", instituteType).eq("institute_id", instId).order("id", { ascending: false }).then(({ data }) => { if (data) setTeachers(data); });
     }
     if (screen === "Timetable") {
       setSavedMsg("");
-      supabase.from("timetables").select("*").eq("institute_type", instituteType).eq("class_name", activeClass).limit(1).then(({ data }) => {
+      supabase.from("timetables").select("*").eq("institute_type", instituteType).eq("institute_id", instId).eq("class_name", activeClass).limit(1).then(({ data }) => {
         setSchedule(data && data.length > 0 ? data[0].schedule_text : "09:00 AM Maths | 10:00 AM Science | 11:00 AM English");
       });
     }
-  }, [screen, activeClass, instituteType]);
+  }, [screen, activeClass, instituteType, instId]);
 
   const cards: { id: PrincipalScreen; title: string; sub: string; icon: string }[] = [
     { id: "Notice", title: "Notice Board", sub: "Live Cloud Circulars", icon: "📢" },
     { id: "Classes", title: "Classes & Students", sub: "Live Active & Alumni", icon: "🏫" },
     { id: "Marksheet", title: "Marksheet & Results", sub: "Exam & Date-Wise Marks", icon: "📜" },
     { id: "Documents", title: "Student Documents", sub: "Roll-No.-Wise Upload", icon: "📂" },
-    { id: "Teachers", title: "Manage Teachers", sub: "Live Cloud Faculty", icon: "👩‍🏫" },
+    { id: "Teachers", title: "Manage Teachers", sub: "Faculty & Passcodes", icon: "👩‍🏫" },
     { id: "Timetable", title: "Time Table", sub: "Class-Wise Live Schedule", icon: "📅" },
-    { id: "StudentFees", title: "Student Fees", sub: "Live Plus/Minus & Search", icon: "💳" },
+    { id: "StudentFees", title: "Student Fees", sub: "Live Plus/Minus & Receipt", icon: "💳" },
     { id: "TeacherPay", title: "Teacher Payment", sub: "Salary Status", icon: "💰" },
     { id: "Bus", title: "Bus & Routes", sub: "Live Cloud Buses & Call", icon: "🚌" },
   ];
@@ -70,14 +72,29 @@ export default function PrincipalView({ instituteType, instId = "default" }: { i
               <>
                 <input placeholder="Teacher Full Name" value={tName} onChange={(e) => setTName(e.target.value)} className="w-full border rounded-lg p-2 bg-white" />
                 <input placeholder="Subject (Maths, Sports, Dance)" value={tSub} onChange={(e) => setTSub(e.target.value)} className="w-full border rounded-lg p-2 bg-white" />
+                <div className="grid grid-cols-2 gap-2">
+                  <input placeholder="Teacher Mobile (10-digit)" value={tPhone} onChange={(e) => setTPhone(e.target.value)} className="border rounded-lg p-2 bg-white" />
+                  <input placeholder="Login Passcode" value={tPass} onChange={(e) => setTPass(e.target.value)} className="border rounded-lg p-2 bg-white font-bold text-blue-700" />
+                </div>
                 <label className="flex items-center gap-2 font-semibold"><input type="checkbox" checked={isCT} onChange={(e) => setIsCT(e.target.checked)} /> Assign as Class Teacher ★</label>
-                <button onClick={async () => { if (!tName || !tSub) return; await supabase.from("teachers_list").insert([{ institute_type: instituteType, name: tName, class_name: activeClass, subject: tSub, is_class_teacher: isCT }]); setTName(""); setTSub(""); setIsCT(false); const { data } = await supabase.from("teachers_list").select("*").eq("institute_type", instituteType).order("id", { ascending: false }); if (data) setTeachers(data); }} className="w-full bg-blue-700 text-white font-bold py-2 rounded-lg">+ Save Teacher ☁️</button>
-                {teachers.map((t) => <div key={t.id} className="border p-2.5 rounded-xl bg-white font-bold">{t.name} {t.is_class_teacher && "★ CT"} ({t.class_name} • {t.subject})</div>)}
+                <button onClick={async () => {
+                  if (!tName || !tSub) return;
+                  await supabase.from("teachers_list").insert([{ institute_type: instituteType, institute_id: instId, name: tName, class_name: activeClass, subject: tSub, is_class_teacher: isCT, phone: tPhone.trim(), passcode: tPass.trim() || "2468" }]);
+                  setTName(""); setTSub(""); setTPhone(""); setIsCT(false);
+                  const { data } = await supabase.from("teachers_list").select("*").eq("institute_type", instituteType).eq("institute_id", instId).order("id", { ascending: false });
+                  if (data) setTeachers(data);
+                }} className="w-full bg-blue-700 text-white font-bold py-2 rounded-lg">+ Save Teacher & Passcode ☁️</button>
+                {teachers.map((t) => (
+                  <div key={t.id} className="border p-2.5 rounded-xl bg-white">
+                    <p className="font-bold">{t.name} {t.is_class_teacher && "★ CT"} ({t.class_name} • {t.subject})</p>
+                    <p className="text-[11px] text-slate-500 mt-0.5">📱 {t.phone || "No Phone"} • 🔑 Passcode: <strong>{t.passcode || "1234"}</strong></p>
+                  </div>
+                ))}
               </>
             ) : (
               <>
                 <textarea rows={3} value={schedule} onChange={(e) => setSchedule(e.target.value)} className="w-full border rounded-xl p-2 bg-white font-semibold" />
-                <button onClick={async () => { await supabase.from("timetables").delete().eq("institute_type", instituteType).eq("class_name", activeClass); await supabase.from("timetables").insert([{ institute_type: instituteType, class_name: activeClass, schedule_text: schedule }]); setSavedMsg(`✓ ${activeClass} Timetable Saved!`); }} className="w-full bg-blue-700 text-white font-bold py-2 rounded-lg">Save Timetable ☁️</button>
+                <button onClick={async () => { await supabase.from("timetables").delete().eq("institute_type", instituteType).eq("institute_id", instId).eq("class_name", activeClass); await supabase.from("timetables").insert([{ institute_type: instituteType, institute_id: instId, class_name: activeClass, schedule_text: schedule }]); setSavedMsg(`✓ ${activeClass} Timetable Saved!`); }} className="w-full bg-blue-700 text-white font-bold py-2 rounded-lg">Save Timetable ☁️</button>
                 {savedMsg && <p className="text-emerald-700 font-bold text-center">{savedMsg}</p>}
               </>
             )}

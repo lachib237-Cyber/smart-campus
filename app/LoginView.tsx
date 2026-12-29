@@ -18,28 +18,41 @@ export default function LoginView({ onLogin }: { onLogin: (role: Role, phone: st
 
   const handleVerify = async () => {
     setErr("");
+    const cleanId = phone.trim();
+    const cleanCode = otp.trim();
+
     if (role === "Principal") {
-      const { data } = await supabase.from("institutes").select("*").eq("principal_phone", phone.trim()).limit(1);
+      const { data } = await supabase.from("institutes").select("*").eq("principal_phone", cleanId).limit(1);
       if (data && data.length > 0) {
         if (!data[0].is_active) { setErr("Account Locked! Contact Smart Campus Admin."); return; }
-        if (data[0].passcode !== otp.trim()) { setErr("Wrong Passcode!"); return; }
-        onLogin("Principal", phone, data[0].inst_type as InstituteType, data[0].inst_name, `inst_${data[0].id}`);
+        if (data[0].passcode !== cleanCode) { setErr("Wrong Principal Passcode!"); return; }
+        onLogin("Principal", cleanId, data[0].inst_type as InstituteType, data[0].inst_name, `inst_${data[0].id}`);
         return;
       }
     }
 
-    if (role === "Student" && otp === "1234") {
-      const { data: stu } = await supabase.from("students").select("*").eq("roll_no", phone.trim()).limit(1);
+    if (role === "Teacher") {
+      const { data: tch } = await supabase.from("teachers_list").select("*").eq("phone", cleanId).limit(1);
+      if (tch && tch.length > 0) {
+        if ((tch[0].passcode || "1234") !== cleanCode) { setErr("Wrong Teacher Passcode!"); return; }
+        onLogin("Teacher", cleanId, tch[0].institute_type as InstituteType, `${tch[0].name} (${tch[0].subject})`, tch[0].institute_id || "default");
+        return;
+      }
+    }
+
+    if (role === "Student") {
+      const { data: stu } = await supabase.from("students").select("*").or(`roll_no.eq.${cleanId},parent_phone.eq.${cleanId}`).limit(1);
       if (stu && stu.length > 0) {
-        onLogin("Student", phone, stu[0].institute_type as InstituteType, `${stu[0].name} (${stu[0].class_name})`, stu[0].institute_id || "default");
+        if ((stu[0].passcode || "1234") !== cleanCode) { setErr("Wrong Student Passcode!"); return; }
+        onLogin("Student", stu[0].roll_no, stu[0].institute_type as InstituteType, `${stu[0].name} (${stu[0].class_name})`, stu[0].institute_id || "default");
         return;
       }
     }
 
-    if (otp === "1234") {
-      onLogin(role, phone, instType, instType === "School" ? "Sunrise Public School" : instType === "College" ? "St. Xavier Degree College" : "Apex Career Academy", "default");
+    if (cleanCode === "1234") {
+      onLogin(role, cleanId, instType, instType === "School" ? "Sunrise Public School" : instType === "College" ? "St. Xavier Degree College" : "Apex Career Academy", "default");
     } else {
-      setErr("Invalid OTP / Passcode!");
+      setErr("Invalid Mobile/ID or Passcode!");
     }
   };
 
@@ -76,18 +89,18 @@ export default function LoginView({ onLogin }: { onLogin: (role: Role, phone: st
 
           <div className="grid grid-cols-3 gap-2">
             {(["Principal", "Teacher", "Student"] as Role[]).map((r) => (
-              <button key={r} onClick={() => { setRole(r); setStep("phone"); }} className={`py-2 rounded-xl text-xs font-bold border ${role === r ? "bg-emerald-600 text-white border-emerald-600" : "bg-slate-50 text-slate-600"}`}>{r}</button>
+              <button key={r} onClick={() => { setRole(r); setStep("phone"); setErr(""); }} className={`py-2 rounded-xl text-xs font-bold border ${role === r ? "bg-emerald-600 text-white border-emerald-600" : "bg-slate-50 text-slate-600"}`}>{r}</button>
             ))}
           </div>
 
           {step === "phone" ? (
             <>
-              <input placeholder={role === "Student" ? "Mobile Number or Scholar ID (SCH-2026-001)" : "Registered 10-digit Mobile Number"} value={phone} onChange={(e) => setPhone(e.target.value)} className="w-full border rounded-xl px-4 py-3 text-sm" />
+              <input placeholder={role === "Student" ? "Parent Mobile or Scholar ID (SCH-2026-001)" : "Registered 10-digit Mobile Number"} value={phone} onChange={(e) => setPhone(e.target.value)} className="w-full border rounded-xl px-4 py-3 text-sm" />
               <button onClick={() => (phone.trim().length >= 5 ? setStep("otp") : setErr("Enter valid Mobile or Scholar ID"))} className="w-full bg-blue-700 text-white font-bold py-3 rounded-xl text-sm">Continue →</button>
             </>
           ) : (
             <>
-              <input type="password" placeholder="Enter Passcode / OTP (1234)" value={otp} onChange={(e) => setOtp(e.target.value)} className="w-full border rounded-xl px-4 py-3 text-sm text-center font-bold" />
+              <input type="password" placeholder="Enter Secret Passcode" value={otp} onChange={(e) => setOtp(e.target.value)} className="w-full border rounded-xl px-4 py-3 text-sm text-center font-bold" />
               <button onClick={handleVerify} className="w-full bg-emerald-600 text-white font-bold py-3 rounded-xl text-sm">Verify & Login ✓</button>
             </>
           )}
