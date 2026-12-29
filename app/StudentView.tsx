@@ -6,9 +6,9 @@ import BusManagerView from "./BusManagerView";
 type InstituteType = "School" | "College" | "Coaching";
 type StudentScreen = "Home" | "Notice" | "Attendance" | "Marks" | "Timetable" | "Fees" | "Bus" | "IDCard" | "Docs";
 
-export default function StudentView({ instituteType }: { instituteType: InstituteType }) {
+export default function StudentView({ instituteType, instId = "default", defaultScholarId = "SCH-2026-001" }: { instituteType: InstituteType; instId?: string; defaultScholarId?: string }) {
   const [openScreen, setOpenScreen] = useState<StudentScreen>("Home");
-  const [scholarId, setScholarId] = useState("SCH-2026-001");
+  const [scholarId, setScholarId] = useState(defaultScholarId.startsWith("SCH") ? defaultScholarId : "SCH-2026-001");
   const [studentInfo, setStudentInfo] = useState<{ id: number; name: string; class_name: string; class_roll_no: number; total_fee: number } | null>(null);
   const [attStats, setAttStats] = useState({ present: 0, total: 0 });
   const [notices, setNotices] = useState<{ id: number; title: string; body: string }[]>([]);
@@ -20,22 +20,22 @@ export default function StudentView({ instituteType }: { instituteType: Institut
   const [docMsg, setDocMsg] = useState("");
 
   const loadStudentCloud = async () => {
-    const { data: stu } = await supabase.from("students").select("*").eq("roll_no", scholarId.trim()).limit(1);
+    const { data: stu } = await supabase.from("students").select("*").eq("roll_no", scholarId.trim()).eq("institute_id", instId).limit(1);
     const activeStu = stu && stu.length > 0 ? stu[0] : null;
     setStudentInfo(activeStu);
     const cls = activeStu ? activeStu.class_name : "Nursery";
     const sName = activeStu ? activeStu.name : "Aarav Sharma";
 
-    const { data: nData } = await supabase.from("notices").select("*").eq("institute_type", instituteType).order("id", { ascending: false });
+    const { data: nData } = await supabase.from("notices").select("*").eq("institute_type", instituteType).eq("institute_id", instId).order("id", { ascending: false });
     if (nData) setNotices(nData);
 
-    const { data: tData } = await supabase.from("timetables").select("*").eq("institute_type", instituteType).eq("class_name", cls).limit(1);
+    const { data: tData } = await supabase.from("timetables").select("*").eq("institute_type", instituteType).eq("institute_id", instId).eq("class_name", cls).limit(1);
     if (tData && tData.length > 0) setSchedule(tData[0].schedule_text);
 
-    const { data: mData } = await supabase.from("marks").select("*").eq("class_name", cls).order("id", { ascending: false });
+    const { data: mData } = await supabase.from("marks").select("*").eq("class_name", cls).eq("institute_id", instId).order("id", { ascending: false });
     if (mData) setMarks(mData);
 
-    const { data: dData } = await supabase.from("student_docs").select("*").eq("student_name", sName).order("id", { ascending: false });
+    const { data: dData } = await supabase.from("student_docs").select("*").eq("student_name", sName).eq("institute_id", instId).order("id", { ascending: false });
     if (dData) setMyDocs(dData);
 
     if (activeStu) {
@@ -44,7 +44,7 @@ export default function StudentView({ instituteType }: { instituteType: Institut
     }
   };
 
-  useEffect(() => { loadStudentCloud(); }, [scholarId, instituteType, openScreen]);
+  useEffect(() => { loadStudentCloud(); }, [scholarId, instituteType, instId, openScreen]);
 
   const handleFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -61,7 +61,7 @@ export default function StudentView({ instituteType }: { instituteType: Institut
     const cls = studentInfo ? studentInfo.class_name : "Nursery";
     const roll = studentInfo ? studentInfo.class_roll_no : 1;
     await supabase.from("student_docs").insert([{
-      institute_id: "default", class_name: cls, student_name: sName, class_roll_no: roll,
+      institute_id: instId, class_name: cls, student_name: sName, class_roll_no: roll,
       doc_title: docTitle.trim(), doc_data: fileData, uploaded_at: new Date().toLocaleDateString("en-IN")
     }]);
     setFileData("");
@@ -132,7 +132,7 @@ export default function StudentView({ instituteType }: { instituteType: Institut
           </div>
         )}
 
-        {openScreen === "Bus" && <BusManagerView instituteType={instituteType} canEdit={false} />}
+        {openScreen === "Bus" && <BusManagerView instituteType={instituteType} canEdit={false} instId={instId} />}
 
         {openScreen === "IDCard" && (
           <div className="border-2 border-blue-700 p-4 rounded-2xl bg-blue-50 text-center space-y-1">
@@ -153,8 +153,7 @@ export default function StudentView({ instituteType }: { instituteType: Institut
         <input value={scholarId} onChange={(e) => setScholarId(e.target.value)} className="border rounded-lg px-2 py-1 bg-white font-bold text-blue-800 w-36 text-center" />
       </div>
       <div className="grid grid-cols-2 gap-3">
-        {cards.map((c) => (
-          <div key={c.id} onClick={() => setOpenScreen(c.id)} className="p-4 bg-slate-50 border border-slate-200 rounded-2xl hover:border-blue-400 cursor-pointer shadow-sm">
+        {cards.map((c) => (<div key={c.id} onClick={() => setOpenScreen(c.id)} className="p-4 bg-slate-50 border border-slate-200 rounded-2xl hover:border-blue-400 cursor-pointer shadow-sm">
             <p className="text-2xl mb-1.5">{c.icon}</p>
             <p className="font-bold text-slate-800">{c.title}</p>
             <p className="text-[11px] text-slate-500 mt-0.5">{c.sub}</p>

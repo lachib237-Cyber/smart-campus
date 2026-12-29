@@ -2,27 +2,37 @@
 import { useState, useEffect } from "react";
 import { supabase } from "./supabase";
 
-export default function BusManagerView({ instituteType, canEdit }: { instituteType: string; canEdit: boolean }) {
-  const [buses, setBuses] = useState<{ id: number; bus_no: string; route: string; timing: string; driver: string; phone: string }[]>([]);
+interface BusRow {
+  id: number;
+  bus_no: string;
+  route_name: string;
+  timing: string;
+  driver_name: string;
+  driver_phone: string;
+}
+
+export default function BusManagerView({ instituteType, canEdit, instId = "default" }: { instituteType: string; canEdit: boolean; instId?: string }) {
+  const [buses, setBuses] = useState<BusRow[]>([]);
   const [busNo, setBusNo] = useState("");
   const [route, setRoute] = useState("");
-  const [timing, setTiming] = useState("08:00 AM");
+  const [timing, setTiming] = useState("");
   const [driver, setDriver] = useState("");
   const [phone, setPhone] = useState("");
 
   const loadBuses = async () => {
-    const { data } = await supabase.from("buses").select("*").eq("institute_type", instituteType).order("id", { ascending: true });
+    const { data } = await supabase.from("buses").select("*").eq("institute_type", instituteType).eq("institute_id", instId).order("id", { ascending: false });
     if (data) setBuses(data);
   };
 
-  useEffect(() => {
-    loadBuses();
-  }, [instituteType]);
+  useEffect(() => { loadBuses(); }, [instituteType, instId]);
 
   const addBus = async () => {
     if (!busNo.trim() || !route.trim()) return;
-    await supabase.from("buses").insert([{ institute_type: instituteType, bus_no: busNo, route, timing, driver: driver || "Staff Driver", phone: phone || "9826000000" }]);
-    setBusNo(""); setRoute(""); setDriver(""); setPhone("");
+    await supabase.from("buses").insert([{
+      institute_type: instituteType, institute_id: instId, bus_no: busNo.trim(),
+      route_name: route.trim(), timing: timing.trim() || "07:30 AM", driver_name: driver.trim() || "Driver", driver_phone: phone.trim()
+    }]);
+    setBusNo(""); setRoute(""); setTiming(""); setDriver(""); setPhone("");
     loadBuses();
   };
 
@@ -35,38 +45,33 @@ export default function BusManagerView({ instituteType, canEdit }: { instituteTy
     <div className="space-y-3 text-xs">
       {canEdit && (
         <div className="border p-3 rounded-2xl bg-slate-50 space-y-2">
-          <p className="font-bold text-blue-900">☁️ Live Cloud Bus Manager ({instituteType})</p>
-          <input placeholder="Bus No (e.g. Bus 01)" value={busNo} onChange={(e) => setBusNo(e.target.value)} className="w-full border rounded-lg p-2 bg-white" />
-          <input placeholder="Route (e.g. MP Nagar → Campus)" value={route} onChange={(e) => setRoute(e.target.value)} className="w-full border rounded-lg p-2 bg-white" />
+          <p className="font-bold text-blue-900">🚌 Add Live Cloud Bus & Route</p>
           <div className="grid grid-cols-2 gap-2">
-            <input placeholder="Time (07:45 AM)" value={timing} onChange={(e) => setTiming(e.target.value)} className="border rounded-lg p-2 bg-white" />
-            <input placeholder="Driver Name" value={driver} onChange={(e) => setDriver(e.target.value)} className="border rounded-lg p-2 bg-white" />
+            <input placeholder="Bus No. (MP04-AB-1234)" value={busNo} onChange={(e) => setBusNo(e.target.value)} className="border rounded-lg p-2 bg-white" />
+            <input placeholder="Timing (07:30 AM)" value={timing} onChange={(e) => setTiming(e.target.value)} className="border rounded-lg p-2 bg-white" />
           </div>
-          <input placeholder="Driver Phone" value={phone} onChange={(e) => setPhone(e.target.value)} className="w-full border rounded-lg p-2 bg-white" />
-          <button onClick={addBus} className="w-full bg-blue-700 text-white font-bold py-2 rounded-lg">+ Save Bus to Cloud 🚌</button>
+          <input placeholder="Route (MP Nagar → Arera Colony)" value={route} onChange={(e) => setRoute(e.target.value)} className="w-full border rounded-lg p-2 bg-white" />
+          <div className="grid grid-cols-2 gap-2">
+            <input placeholder="Driver Name" value={driver} onChange={(e) => setDriver(e.target.value)} className="border rounded-lg p-2 bg-white" />
+            <input placeholder="Driver Mobile" value={phone} onChange={(e) => setPhone(e.target.value)} className="border rounded-lg p-2 bg-white" />
+          </div>
+          <button onClick={addBus} className="w-full bg-blue-700 text-white font-bold py-2 rounded-lg">+ Save Bus Route ☁️</button>
         </div>
       )}
 
-      {buses.length === 0 ? (
-        <p className="text-center text-slate-400 py-4">No cloud buses added yet.</p>
-      ) : (
-        buses.map((b) => (
-          <div key={b.id} className="border p-3 rounded-xl bg-white space-y-1">
-            <div className="flex justify-between items-center">
-              <span className="font-bold text-blue-800">🚌 {b.bus_no}</span>
-              <span className="text-[11px] font-bold bg-slate-100 px-2 py-0.5 rounded">⏰ {b.timing}</span>
-            </div>
-            <p className="font-semibold text-slate-700">{b.route}</p>
-            <div className="flex justify-between items-center pt-1">
-              <span className="text-slate-500">Driver: {b.driver} ({b.phone})</span>
-              <div className="flex gap-2">
-                <a href={`tel:${b.phone}`} className="bg-emerald-600 text-white font-bold px-2.5 py-1 rounded-lg">📞 Call</a>
-                {canEdit && <button onClick={() => deleteBus(b.id)} className="text-rose-600 font-bold">Delete</button>}
-              </div>
-            </div>
+      {buses.length === 0 ? <p className="text-slate-400 text-center py-4">No buses added yet.</p> : buses.map((b) => (
+        <div key={b.id} className="border p-3 rounded-xl bg-white flex justify-between items-center">
+          <div>
+            <p className="font-bold text-blue-900">{b.bus_no} • {b.timing}</p>
+            <p className="text-slate-600">{b.route_name}</p>
+            <p className="text-[11px] text-slate-500 mt-0.5">👨‍✈️ {b.driver_name} ({b.driver_phone || "No Number"})</p>
           </div>
-        ))
-      )}
+          <div className="flex items-center gap-2">
+            {b.driver_phone && <a href={`tel:${b.driver_phone}`} className="bg-emerald-600 text-white font-bold px-2.5 py-1.5 rounded-lg">📞 Call</a>}
+            {canEdit && <button onClick={() => deleteBus(b.id)} className="text-rose-600 font-bold">✕</button>}
+          </div>
+        </div>
+      ))}
     </div>
   );
 }

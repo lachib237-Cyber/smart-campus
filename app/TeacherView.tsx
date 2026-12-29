@@ -6,16 +6,16 @@ import StudentDocsView from "./StudentDocsView";
 
 type TeacherScreen = "Home" | "Notice" | "Attendance" | "Marks" | "Docs" | "Timetable" | "Bus" | "Salary";
 
-export default function TeacherView() {
+export default function TeacherView({ instituteType = "School", instId = "default" }: { instituteType?: string; instId?: string }) {
   const [screen, setScreen] = useState<TeacherScreen>("Home");
   const [selectedClass, setSelectedClass] = useState<{ name: string; subject: string; isCT: boolean } | null>(null);
   const [savedMsg, setSavedMsg] = useState("");
 
-  const myClasses = [
-    { name: "Nursery", subject: "All Subjects", isCT: true },
-    { name: "Class 9-A", subject: "Mathematics", isCT: false },
-    { name: "Class 10-A", subject: "Science", isCT: false },
-  ];
+  const myClasses = instituteType === "School"
+    ? [{ name: "Nursery", subject: "All Subjects", isCT: true }, { name: "Class 9-A", subject: "Mathematics", isCT: false }, { name: "Class 10-A", subject: "Science", isCT: false }]
+    : instituteType === "College"
+    ? [{ name: "Sem 1", subject: "Core Subject", isCT: true }, { name: "Sem 3", subject: "Major Paper", isCT: false }]
+    : [{ name: "Target JEE", subject: "Physics", isCT: true }, { name: "Target NEET", subject: "Biology", isCT: false }];
 
   const menuCards: { id: TeacherScreen; title: string; subtitle: string; icon: string }[] = [
     { id: "Notice", title: "Class Homework", subtitle: "Class-Wise Update Only", icon: "📢" },
@@ -40,7 +40,7 @@ export default function TeacherView() {
           ← {selectedClass ? "Back to Classes" : "Back to Teacher Home"}
         </button>
 
-        {screen === "Docs" && <StudentDocsView instituteType="School" instId="default" />}
+        {screen === "Docs" && <StudentDocsView instituteType={instituteType} instId={instId} />}
 
         {screen === "Notice" && (
           <div className="border p-4 rounded-2xl bg-slate-50 space-y-2">
@@ -75,12 +75,12 @@ export default function TeacherView() {
 
         {screen === "Timetable" && (
           <div className="space-y-2">
-            <div className="border p-3 rounded-xl flex justify-between"><span className="text-blue-700 font-bold">09:00 AM</span><span>Nursery (All Subjects)</span></div>
-            <div className="border p-3 rounded-xl flex justify-between"><span className="text-blue-700 font-bold">10:30 AM</span><span>Class 9-A (Mathematics)</span></div>
+            <div className="border p-3 rounded-xl flex justify-between"><span className="text-blue-700 font-bold">09:00 AM</span><span>{myClasses[0].name} ({myClasses[0].subject})</span></div>
+            <div className="border p-3 rounded-xl flex justify-between"><span className="text-blue-700 font-bold">10:30 AM</span><span>{myClasses[1].name} ({myClasses[1].subject})</span></div>
           </div>
         )}
 
-        {screen === "Bus" && <BusManagerView instituteType="School" canEdit={false} />}
+        {screen === "Bus" && <BusManagerView instituteType={instituteType} canEdit={false} instId={instId} />}
 
         {screen === "Salary" && (
           <div className="border p-3 rounded-xl flex justify-between items-center">
